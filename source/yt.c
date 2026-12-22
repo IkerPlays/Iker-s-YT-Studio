@@ -660,3 +660,22 @@ int yt_chat_send(const char *chat_id, const char *text)
     free(resp);
     return ok ? 0 : -1;
 }
+
+int yt_fill_viewers(YtBroadcast *b)
+{
+    char url[256];
+    snprintf(url, sizeof url, API "videos?part=liveStreamingDetails&id=%s", b->id);
+    long status = 0;
+    char *resp = api("GET", url, NULL, NULL, &status);
+    if (!resp)
+        return -1;
+
+    cJSON *root = cJSON_Parse(resp);
+    cJSON *items = root ? cJSON_GetObjectItemCaseSensitive(root, "items") : NULL;
+    cJSON *item = cJSON_GetArraySize(items) > 0 ? cJSON_GetArrayItem(items, 0) : NULL;
+    cJSON *details = item ? cJSON_GetObjectItemCaseSensitive(item, "liveStreamingDetails") : NULL;
+    copy_field(details, "concurrentViewers", b->viewers, sizeof b->viewers);
+    cJSON_Delete(root);
+    free(resp);
+    return 0;
+}

@@ -125,7 +125,10 @@ static void draw_top(void)
     } else {
         for (int i = 0; i < broadcastCount; i++) {
             printf("%s %.40s\n", i == broadcastSel ? ">" : " ", broadcasts[i].title);
-            printf("   %-11s  %s\n", live_label(broadcasts[i].lifeCycle), privacy_label(broadcasts[i].privacy));
+            printf("   %-11s  %s", live_label(broadcasts[i].lifeCycle), privacy_label(broadcasts[i].privacy));
+            if (strcmp(broadcasts[i].lifeCycle, "live") == 0)
+                printf("  espectadores: %s", broadcasts[i].viewers);
+            printf("\n");
         }
         if (broadcastCount == 0)
             printf("(sin directos: pulsa Y para crear uno)\n");
@@ -198,6 +201,10 @@ static void reload_live(void)
     if (yt_broadcasts(broadcasts, &broadcastCount) != 0) {
         set_status(yt_error());
         return;
+    }
+    for (int i = 0; i < broadcastCount; i++) {
+        if (strcmp(broadcasts[i].lifeCycle, "live") == 0)
+            yt_fill_viewers(&broadcasts[i]);
     }
     if (broadcastSel >= broadcastCount)
         broadcastSel = broadcastCount > 0 ? broadcastCount - 1 : 0;
