@@ -69,3 +69,15 @@ int yt_live_chat_id(const char *broadcast_id, char *out, size_t size);
 int yt_chat_poll(const char *chat_id, char *token, size_t token_size, int *poll_ms,
                  YtChatMsg *msgs, int *count);
 int yt_chat_send(const char *chat_id, const char *text);
+
+/* ---- comments of one of your videos ---- */
+#define YT_COMMENT_MAX 10
+
+typedef struct {
+    char author[48];
+    char text[200];
+    char likes[16];
+} YtComment;
+
+/* The latest top-level comments of a video. */
+int yt_comments(const char *video_id, YtComment *list, int *count);

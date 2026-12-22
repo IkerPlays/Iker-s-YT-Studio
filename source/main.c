@@ -23,6 +23,12 @@ static int tab = TAB_VIDEOS;
 static char status[160] = "";
 static char detail[256] = ""; /* stream server and key, shown after pressing A on a broadcast */
 
+/* Comments of the selected video. */
+static int commentsOpen;
+static YtComment comments[YT_COMMENT_MAX];
+static int commentCount;
+static char commentsTitle[96];
+
 /* Chat of the selected broadcast. */
 static int chatOpen;
 static char chatId[96], chatToken[300];
@@ -95,6 +101,17 @@ static void draw_top(void)
     consoleSelect(&topScreen);
     consoleClear();
 
+    if (commentsOpen) {
+        printf("Comentarios: %.30s\n", commentsTitle);
+        printf("----------------------------------------\n");
+        if (commentCount == 0)
+            printf("(sin comentarios)\n");
+        for (int i = 0; i < commentCount; i++) {
+            printf("%.12s (%s likes): %.20s\n", comments[i].author, comments[i].likes, comments[i].text);
+        }
+        return;
+    }
+
     if (chatOpen) {
         printf("Chat: %.36s\n", chatTitle);
         printf("----------------------------------------\n");
@@ -144,6 +161,12 @@ static void draw_bottom(void)
         printf("\n%s\n", detail);
     printf("\n");
 
+    if (commentsOpen) {
+        printf("X       recargar comentarios\n");
+        printf("SELECT  volver a los vídeos\n");
+        printf("START   salir\n");
+        return;
+    }
     if (chatOpen) {
         printf("Y       escribir en el chat\n");
         printf("SELECT  volver al directo\n");
@@ -355,6 +378,21 @@ static void send_chat(void)
     }
 }
 
+static void load_comments(void)
+{
+    if (videoCount == 0)
+        return;
+    busy("Cargando comentarios...");
+    commentCount = 0;
+    if (yt_comments(videos[videoSel].id, comments, &commentCount) != 0) {
+        set_status(yt_error());
+        return;
+    }
+    snprintf(commentsTitle, sizeof commentsTitle, "%s", videos[videoSel].title);
+    commentsOpen = 1;
+    set_status("Comentarios cargados");
+}
+
 static void switch_tab(int to)
 {
     tab = to;
@@ -390,7 +428,15 @@ int main(int argc, char **argv)
         if (down & KEY_START)
             break;
 
-        if (chatOpen) {
+        if (commentsOpen) {
+            if (down & KEY_SELECT) {
+                commentsOpen = 0;
+                draw();
+            } else if (down & KEY_X) {
+                load_comments();
+                draw();
+            }
+        } else if (chatOpen) {
             if (down & KEY_SELECT) {
                 chatOpen = 0;
                 draw();
@@ -415,6 +461,10 @@ int main(int argc, char **argv)
             }
             if (down & KEY_Y) {
                 edit_title();
+                draw();
+            }
+            if (down & KEY_SELECT) {
+                load_comments();
                 draw();
             }
             if ((down & KEY_DOWN) && videoSel < videoCount - 1) {

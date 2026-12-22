@@ -11,6 +11,7 @@ Los errores se guardan en `sdmc:/3ds/IkersYTStudio/log.txt`.
 - **Vídeos**: estadísticas del canal, tus últimos 25 vídeos con privacidad y vistas, cambio de privacidad (pública, no listada, privada) y título.
 - **Directos**: crear un directo (título con el teclado de la consola, privado por defecto), ver el servidor y la clave para OBS,
   pasarlo a EN DIRECTO y terminarlo.
+- **Comentarios**: los últimos comentarios del vídeo seleccionado (SELECT en la pestaña de vídeos).
 - **Chat en directo**: lee los mensajes del directo seleccionado (SELECT) y escribe con el teclado (Y).
 
 La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil con la clave que muestra la app.
@@ -24,7 +25,7 @@ La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil c
 | X | recargar | pasar a EN DIRECTO |
 | Y | editar título | crear directo nuevo |
 | B | - | terminar directo |
-| SELECT | - | abrir chat (en el chat: volver) |
+| SELECT | ver comentarios (en ellos: volver) | abrir chat (en el chat: volver) |
 | L / R | cambiar de pestaña | cambiar de pestaña |
 | START | salir | salir |
 

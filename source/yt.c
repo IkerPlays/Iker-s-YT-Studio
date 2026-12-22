@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 /* Same files Iker's Tube writes, so signing in once in Tube is enough. */
@@ -675,6 +676,65 @@ int yt_fill_viewers(YtBroadcast *b)
     cJSON *item = cJSON_GetArraySize(items) > 0 ? cJSON_GetArrayItem(items, 0) : NULL;
     cJSON *details = item ? cJSON_GetObjectItemCaseSensitive(item, "liveStreamingDetails") : NULL;
     copy_field(details, "concurrentViewers", b->viewers, sizeof b->viewers);
+    cJSON_Delete(root);
+    free(resp);
+    return 0;
+}
+
+/* YouTube sends comments as HTML: turn <br> into spaces and drop the other tags. */
+static void plain_text(const char *in, char *out, size_t size)
+{
+    size_t j = 0;
+    int in_tag = 0;
+    for (size_t i = 0; in[i] && j + 1 < size; i++) {
+        if (in[i] == '<') {
+            if (strncasecmp(in + i, "<br", 3) == 0 && j + 1 < size)
+                out[j++] = ' ';
+            in_tag = 1;
+            continue;
+        }
+        if (in[i] == '>') {
+            in_tag = 0;
+            continue;
+        }
+        if (!in_tag)
+            out[j++] = in[i];
+    }
+    out[j] = '\0';
+}
+
+int yt_comments(const char *video_id, YtComment *list, int *count)
+{
+    *count = 0;
+    char url[256];
+    snprintf(url, sizeof url, API "commentThreads?part=snippet&maxResults=%d&order=time&videoId=%s",
+             YT_COMMENT_MAX, video_id);
+    long status = 0;
+    char *resp = api("GET", url, NULL, NULL, &status);
+    if (!resp)
+        return -1;
+
+    cJSON *root = cJSON_Parse(resp);
+    cJSON *items = root ? cJSON_GetObjectItemCaseSensitive(root, "items") : NULL;
+    int n = cJSON_GetArraySize(items);
+    if (n > YT_COMMENT_MAX)
+        n = YT_COMMENT_MAX;
+    for (int i = 0; i < n; i++) {
+        cJSON *thread = cJSON_GetArrayItem(items, i);
+        cJSON *snippet = cJSON_GetObjectItemCaseSensitive(thread, "snippet");
+        cJSON *top = snippet ? cJSON_GetObjectItemCaseSensitive(snippet, "topLevelComment") : NULL;
+        cJSON *c = top ? cJSON_GetObjectItemCaseSensitive(top, "snippet") : NULL;
+        if (!c)
+            continue;
+        YtComment *k = &list[*count];
+        memset(k, 0, sizeof *k);
+        copy_field(c, "authorDisplayName", k->author, sizeof k->author);
+        cJSON *text = cJSON_GetObjectItemCaseSensitive(c, "textDisplay");
+        if (cJSON_IsString(text))
+            plain_text(text->valuestring, k->text, sizeof k->text);
+        copy_field(c, "likeCount", k->likes, sizeof k->likes);
+        (*count)++;
+    }
     cJSON_Delete(root);
     free(resp);
     return 0;
