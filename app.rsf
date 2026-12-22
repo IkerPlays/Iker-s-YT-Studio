@@ -1,6 +1,6 @@
 BasicInfo:
-  Title: IkersApp
-  ProductCode: CTR-P-IKAP
+  Title: IkersYTStudio
+  ProductCode: CTR-P-IKYS
   Logo: Homebrew
 
 RomFs:
@@ -8,7 +8,7 @@ RomFs:
 
 TitleInfo:
   Category: Application
-  UniqueId: 0x1CE4D
+  UniqueId: 0x1CE4E
 
 Option:
   UseOnSD: true

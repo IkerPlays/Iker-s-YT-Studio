@@ -5,14 +5,14 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
-TARGET   := IkersApp
+TARGET   := IkersYTStudio
 BUILD    := build
-SOURCES  := source
-INCLUDES := source
+SOURCES  := source vendor/cjson
+INCLUDES := source vendor/cjson
 ROMFS    := romfs
 
-APP_TITLE       := Iker's App
-APP_DESCRIPTION := Mi app homebrew
+APP_TITLE       := Iker's YT Studio
+APP_DESCRIPTION := Gestiona tu canal de YouTube desde la 3DS
 APP_AUTHOR      := Iker's Studio
 ICON            := assets/icon.png
 
@@ -21,7 +21,7 @@ CFLAGS  := -g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH) $(INCLUDE
 CFLAGS  += -DAPP_VERSION=\"$(APP_VERSION)\"
 ASFLAGS := -g $(ARCH)
 LDFLAGS := -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
-LIBS    := -lctru -lm
+LIBS    := -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lctru -lm
 LIBDIRS := $(CTRULIB) $(PORTLIBS)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))

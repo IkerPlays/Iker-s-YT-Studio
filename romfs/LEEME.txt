@@ -1,2 +1,2 @@
-Este contenido acaba dentro del RomFS de la app (se lee con romfs:/ en el código).
-Sustitúyelo por tus recursos reales.
+El certificado romfs/cacert.pem lo descarga el workflow (build.yml) antes de compilar.
+Para compilar en local, descárgalo tú con: curl -fsSL https://curl.se/ca/cacert.pem -o romfs/cacert.pem
