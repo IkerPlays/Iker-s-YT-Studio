@@ -1,0 +1,11 @@
+build/
+*.3dsx
+*.cia
+*.elf
+*.smdh
+*.bnr
+*.icn
+*.map
+*.o
+*.d
+dist/

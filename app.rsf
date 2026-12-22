@@ -1,0 +1,28 @@
+BasicInfo:
+  Title: IkersApp
+  ProductCode: CTR-P-IKAP
+  Logo: Homebrew
+
+RomFs:
+  RootPath: romfs
+
+TitleInfo:
+  Category: Application
+  UniqueId: 0x1CE4D
+
+Option:
+  UseOnSD: true
+  FreeProductCode: true
+  MediaFootPadding: false
+  EnableCrypt: false
+  EnableCompress: true
+
+AccessControlInfo:
+  CoreVersion: 2
+  DescVersion: 2
+  ReleaseKernelMajor: "02"
+  ReleaseKernelMinor: "33"
+  UseExtSaveData: false
+  FileSystemAccess:
+    - DirectSdmc
+    - DirectSdmcWrite

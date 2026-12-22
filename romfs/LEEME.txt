@@ -1,0 +1,2 @@
+Este contenido acaba dentro del RomFS de la app (se lee con romfs:/ en el código).
+Sustitúyelo por tus recursos reales.
