@@ -162,6 +162,8 @@ static void reload_live(void)
     set_status("Directos cargados");
 }
 
+static int ask_text(const char *hint, const char *accept, char *out, size_t size);
+
 static void edit_title(void)
 {
     if (videoCount == 0)
