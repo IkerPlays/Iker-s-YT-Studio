@@ -8,7 +8,7 @@
 
 enum { TAB_VIDEOS, TAB_LIVE, TAB_COUNT };
 
-/* Top screen: the list of the current tab. Bottom screen: controls and details. */
+/* Top screen: the list of the current tab, or the chat. Bottom screen: controls and details. */
 static PrintConsole topScreen, bottomScreen;
 
 static YtChannel channel;
@@ -22,6 +22,15 @@ static int broadcastCount, broadcastSel;
 static int tab = TAB_VIDEOS;
 static char status[160] = "";
 static char detail[256] = ""; /* stream server and key, shown after pressing A on a broadcast */
+
+/* Chat of the selected broadcast. */
+static int chatOpen;
+static char chatId[96], chatToken[300];
+static int chatPollMs = 5000;
+static u64 chatNextPoll;
+static YtChatMsg chatMsgs[YT_CHAT_KEEP];
+static int chatCount;
+static char chatTitle[96];
 
 static const char *privacy_label(const char *p)
 {
@@ -67,10 +76,35 @@ static void flip(void)
     gfxSwapBuffers();
 }
 
+/* Asks for text with the system keyboard. Returns 1 when the user accepted a non-empty text. */
+static int ask_text(const char *hint, const char *accept, char *out, size_t size)
+{
+    SwkbdState swkbd;
+    swkbdInit(&swkbd, SWKBD_TYPE_NORMAL, 2, 200);
+    swkbdSetHintText(&swkbd, hint);
+    swkbdSetButton(&swkbd, SWKBD_BUTTON_LEFT, "Cancelar", false);
+    swkbdSetButton(&swkbd, SWKBD_BUTTON_RIGHT, accept, true);
+    out[0] = '\0';
+    if (swkbdInputText(&swkbd, out, size) != SWKBD_BUTTON_RIGHT)
+        return 0;
+    return out[0] != '\0';
+}
+
 static void draw_top(void)
 {
     consoleSelect(&topScreen);
     consoleClear();
+
+    if (chatOpen) {
+        printf("Chat: %.36s\n", chatTitle);
+        printf("----------------------------------------\n");
+        if (chatCount == 0)
+            printf("(sin mensajes todavía)\n");
+        for (int i = 0; i < chatCount; i++)
+            printf("%.12s: %.34s\n", chatMsgs[i].author, chatMsgs[i].text);
+        return;
+    }
+
     printf("Iker's YT Studio   %s  %s\n",
            tab == TAB_VIDEOS ? "[VIDEOS]" : " Videos ",
            tab == TAB_LIVE ? "[DIRECTOS]" : " Directos ");
@@ -106,6 +140,13 @@ static void draw_bottom(void)
     if (detail[0])
         printf("\n%s\n", detail);
     printf("\n");
+
+    if (chatOpen) {
+        printf("Y       escribir en el chat\n");
+        printf("SELECT  volver al directo\n");
+        printf("START   salir\n");
+        return;
+    }
     if (tab == TAB_VIDEOS) {
         printf("Arriba/Abajo  elegir vídeo\n");
         printf("A   cambiar privacidad\n");
@@ -117,6 +158,7 @@ static void draw_bottom(void)
         printf("A   ver servidor y clave\n");
         printf("X   pasar a EN DIRECTO\n");
         printf("B   terminar directo\n");
+        printf("SELECT  abrir chat\n");
     }
     printf("L / R  cambiar pestaña\n");
     printf("START  salir\n");
@@ -162,7 +204,20 @@ static void reload_live(void)
     set_status("Directos cargados");
 }
 
-static int ask_text(const char *hint, const char *accept, char *out, size_t size);
+static void change_privacy(void)
+{
+    if (videoCount == 0)
+        return;
+    YtVideo *v = &videos[videoSel];
+    const char *next = next_privacy(v->privacy);
+    busy("Cambiando privacidad...");
+    if (yt_set_privacy(v->id, next) == 0) {
+        snprintf(v->privacy, sizeof v->privacy, "%s", next);
+        set_status("Privacidad cambiada");
+    } else {
+        set_status(yt_error());
+    }
+}
 
 static void edit_title(void)
 {
@@ -183,35 +238,6 @@ static void edit_title(void)
     }
 }
 
-static void change_privacy(void)
-{
-    if (videoCount == 0)
-        return;
-    YtVideo *v = &videos[videoSel];
-    const char *next = next_privacy(v->privacy);
-    busy("Cambiando privacidad...");
-    if (yt_set_privacy(v->id, next) == 0) {
-        snprintf(v->privacy, sizeof v->privacy, "%s", next);
-        set_status("Privacidad cambiada");
-    } else {
-        set_status(yt_error());
-    }
-}
-
-/* Asks for a title with the system keyboard. Returns 1 when the user accepted a non-empty text. */
-static int ask_text(const char *hint, const char *accept, char *out, size_t size)
-{
-    SwkbdState swkbd;
-    swkbdInit(&swkbd, SWKBD_TYPE_NORMAL, 2, 60);
-    swkbdSetHintText(&swkbd, hint);
-    swkbdSetButton(&swkbd, SWKBD_BUTTON_LEFT, "Cancelar", false);
-    swkbdSetButton(&swkbd, SWKBD_BUTTON_RIGHT, accept, true);
-    out[0] = '\0';
-    if (swkbdInputText(&swkbd, out, size) != SWKBD_BUTTON_RIGHT)
-        return 0;
-    return out[0] != '\0';
-}
-
 static void create_broadcast(void)
 {
     char title[96];
@@ -227,14 +253,13 @@ static void create_broadcast(void)
     }
     detail[0] = '\0';
     reload_live();
-    /* Show the key right away: it is what OBS needs. */
     for (int i = 0; i < broadcastCount; i++) {
         if (strcmp(broadcasts[i].id, created.id) == 0) {
             broadcastSel = i;
             break;
         }
     }
-    set_status("Directo creado como privado. Mete la clave en OBS y pulsa X cuando emita.");
+    set_status("Creado como privado. Mete la clave en OBS y pulsa X cuando emita.");
 }
 
 static void show_key(void)
@@ -277,6 +302,52 @@ static void end_live(void)
     }
 }
 
+static void open_chat(void)
+{
+    if (broadcastCount == 0)
+        return;
+    busy("Abriendo el chat...");
+    if (yt_live_chat_id(broadcasts[broadcastSel].id, chatId, sizeof chatId) != 0) {
+        set_status(yt_error());
+        return;
+    }
+    snprintf(chatTitle, sizeof chatTitle, "%s", broadcasts[broadcastSel].title);
+    chatToken[0] = '\0';
+    chatCount = 0;
+    chatPollMs = 5000;
+    chatNextPoll = 0; /* the first read happens right away */
+    chatOpen = 1;
+    set_status("Chat abierto");
+}
+
+/* Reads the new chat messages once the poll time has come. */
+static void poll_chat_if_due(void)
+{
+    if (!chatOpen || osGetTime() < chatNextPoll)
+        return;
+    if (yt_chat_poll(chatId, chatToken, sizeof chatToken, &chatPollMs, chatMsgs, &chatCount) != 0)
+        set_status(yt_error());
+    chatNextPoll = osGetTime() + chatPollMs;
+    draw_top();
+    flip();
+}
+
+static void send_chat(void)
+{
+    char text[200];
+    if (!ask_text("Mensaje para el chat", "Enviar", text, sizeof text)) {
+        set_status("Cancelado");
+        return;
+    }
+    busy("Enviando...");
+    if (yt_chat_send(chatId, text) == 0) {
+        set_status("Enviado");
+        chatNextPoll = 0; /* read it back soon */
+    } else {
+        set_status(yt_error());
+    }
+}
+
 static void switch_tab(int to)
 {
     tab = to;
@@ -312,11 +383,21 @@ int main(int argc, char **argv)
         if (down & KEY_START)
             break;
 
-        if (down & KEY_R && tab != TAB_LIVE)
+        if (chatOpen) {
+            if (down & KEY_SELECT) {
+                chatOpen = 0;
+                draw();
+            } else if (down & KEY_Y) {
+                send_chat();
+                draw();
+            } else {
+                poll_chat_if_due();
+            }
+        } else if (down & KEY_R && tab != TAB_LIVE) {
             switch_tab(TAB_LIVE);
-        else if (down & KEY_L && tab != TAB_VIDEOS)
+        } else if (down & KEY_L && tab != TAB_VIDEOS) {
             switch_tab(TAB_VIDEOS);
-        else if (yt_signed_in() && tab == TAB_VIDEOS) {
+        } else if (yt_signed_in() && tab == TAB_VIDEOS) {
             if (down & KEY_X) {
                 reload_videos();
                 draw();
@@ -352,6 +433,10 @@ int main(int argc, char **argv)
             }
             if (down & KEY_B) {
                 end_live();
+                draw();
+            }
+            if (down & KEY_SELECT) {
+                open_chat();
                 draw();
             }
             if ((down & KEY_DOWN) && broadcastSel < broadcastCount - 1) {

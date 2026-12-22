@@ -50,3 +50,19 @@ int yt_broadcast_end(const char *id);
 
 /* Changes the title of one of your videos. Keeps the rest of its snippet (description, tags, category). */
 int yt_set_title(const char *video_id, const char *title);
+
+/* ---- live chat ---- */
+#define YT_CHAT_KEEP 12
+
+typedef struct {
+    char author[48];
+    char text[200];
+} YtChatMsg;
+
+/* The chat id of a broadcast. Returns 0 when it has one. */
+int yt_live_chat_id(const char *broadcast_id, char *out, size_t size);
+/* Reads the messages that arrived since `token` (empty the first time) and adds them to `msgs`,
+ * keeping the latest YT_CHAT_KEEP. Updates `token` and `poll_ms` (how long to wait before the next call). */
+int yt_chat_poll(const char *chat_id, char *token, size_t token_size, int *poll_ms,
+                 YtChatMsg *msgs, int *count);
+int yt_chat_send(const char *chat_id, const char *text);

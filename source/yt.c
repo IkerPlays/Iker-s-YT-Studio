@@ -541,3 +541,112 @@ int yt_set_title(const char *video_id, const char *title)
     free(resp);
     return ok ? 0 : -1;
 }
+
+/* ---- live chat ---- */
+
+int yt_live_chat_id(const char *broadcast_id, char *out, size_t size)
+{
+    char url[256];
+    snprintf(url, sizeof url, API "liveBroadcasts?part=snippet&id=%s", broadcast_id);
+    long status = 0;
+    char *resp = api("GET", url, NULL, NULL, &status);
+    if (!resp)
+        return -1;
+
+    int ok = 0;
+    cJSON *root = cJSON_Parse(resp);
+    cJSON *items = root ? cJSON_GetObjectItemCaseSensitive(root, "items") : NULL;
+    cJSON *item = cJSON_GetArraySize(items) > 0 ? cJSON_GetArrayItem(items, 0) : NULL;
+    cJSON *snippet = item ? cJSON_GetObjectItemCaseSensitive(item, "snippet") : NULL;
+    cJSON *chat = snippet ? cJSON_GetObjectItemCaseSensitive(snippet, "liveChatId") : NULL;
+    if (cJSON_IsString(chat) && chat->valuestring[0]) {
+        snprintf(out, size, "%s", chat->valuestring);
+        ok = 1;
+    }
+    cJSON_Delete(root);
+    free(resp);
+    if (!ok)
+        set_error("Este directo no tiene chat todavía.");
+    return ok ? 0 : -1;
+}
+
+static void keep_message(YtChatMsg *msgs, int *count, const char *author, const char *text)
+{
+    if (*count == YT_CHAT_KEEP) {
+        memmove(&msgs[0], &msgs[1], sizeof(YtChatMsg) * (YT_CHAT_KEEP - 1));
+        *count = YT_CHAT_KEEP - 1;
+    }
+    snprintf(msgs[*count].author, sizeof msgs[*count].author, "%s", author);
+    snprintf(msgs[*count].text, sizeof msgs[*count].text, "%s", text);
+    (*count)++;
+}
+
+int yt_chat_poll(const char *chat_id, char *token, size_t token_size, int *poll_ms,
+                 YtChatMsg *msgs, int *count)
+{
+    char url[600];
+    if (token[0])
+        snprintf(url, sizeof url, API "liveChat/messages?part=snippet,authorDetails&maxResults=200&liveChatId=%s&pageToken=%s",
+                 chat_id, token);
+    else
+        snprintf(url, sizeof url, API "liveChat/messages?part=snippet,authorDetails&maxResults=200&liveChatId=%s", chat_id);
+
+    long status = 0;
+    char *resp = api("GET", url, NULL, NULL, &status);
+    if (!resp)
+        return -1;
+
+    cJSON *root = cJSON_Parse(resp);
+    if (root) {
+        cJSON *next = cJSON_GetObjectItemCaseSensitive(root, "nextPageToken");
+        if (cJSON_IsString(next))
+            snprintf(token, token_size, "%s", next->valuestring);
+        cJSON *wait = cJSON_GetObjectItemCaseSensitive(root, "pollingIntervalMillis");
+        if (cJSON_IsNumber(wait) && wait->valueint >= 1000)
+            *poll_ms = wait->valueint;
+
+        cJSON *items = cJSON_GetObjectItemCaseSensitive(root, "items");
+        int n = cJSON_GetArraySize(items);
+        for (int i = 0; i < n; i++) {
+            cJSON *item = cJSON_GetArrayItem(items, i);
+            cJSON *snippet = cJSON_GetObjectItemCaseSensitive(item, "snippet");
+            cJSON *author = cJSON_GetObjectItemCaseSensitive(item, "authorDetails");
+            cJSON *type = cJSON_GetObjectItemCaseSensitive(snippet, "type");
+            cJSON *shown = cJSON_GetObjectItemCaseSensitive(snippet, "displayMessage");
+            cJSON *name = cJSON_GetObjectItemCaseSensitive(author, "displayName");
+            if (!cJSON_IsString(type) || strcmp(type->valuestring, "textMessageEvent") != 0)
+                continue;
+            if (!cJSON_IsString(shown))
+                continue;
+            keep_message(msgs, count, cJSON_IsString(name) ? name->valuestring : "?", shown->valuestring);
+        }
+    }
+    cJSON_Delete(root);
+    free(resp);
+    return 0;
+}
+
+int yt_chat_send(const char *chat_id, const char *text)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON *snippet = cJSON_CreateObject();
+    cJSON *details = cJSON_CreateObject();
+    cJSON_AddItemToObject(details, "messageText", cJSON_CreateString(text));
+    cJSON_AddItemToObject(snippet, "liveChatId", cJSON_CreateString(chat_id));
+    cJSON_AddItemToObject(snippet, "type", cJSON_CreateString("textMessageEvent"));
+    cJSON_AddItemToObject(snippet, "textMessageDetails", details);
+    cJSON_AddItemToObject(root, "snippet", snippet);
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!body) {
+        set_error("Sin memoria.");
+        return -1;
+    }
+
+    long status = 0;
+    char *resp = api("POST", API "liveChat/messages?part=snippet", body, "application/json; charset=UTF-8", &status);
+    free(body);
+    int ok = resp != NULL;
+    free(resp);
+    return ok ? 0 : -1;
+}
