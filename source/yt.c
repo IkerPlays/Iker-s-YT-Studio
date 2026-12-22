@@ -322,3 +322,165 @@ int yt_set_privacy(const char *video_id, const char *privacy)
     free(resp);
     return ok ? 0 : -1;
 }
+
+/* ---- live broadcasts ---- */
+
+/* Titles go into JSON by hand: drop the characters that would break it. */
+static void json_safe(const char *in, char *out, size_t size)
+{
+    size_t j = 0;
+    for (size_t i = 0; in[i] && j + 1 < size; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (c == '"' || c == '\\' || c < 0x20)
+            c = ' ';
+        out[j++] = (char)c;
+    }
+    out[j] = '\0';
+}
+
+int yt_broadcasts(YtBroadcast *list, int *count)
+{
+    *count = 0;
+    long status = 0;
+    char *resp = api("GET",
+                     API "liveBroadcasts?part=snippet,status,contentDetails&broadcastStatus=all&mine=true&maxResults=10",
+                     NULL, NULL, &status);
+    if (!resp)
+        return -1;
+
+    cJSON *root = cJSON_Parse(resp);
+    cJSON *items = root ? cJSON_GetObjectItemCaseSensitive(root, "items") : NULL;
+    int n = cJSON_GetArraySize(items);
+    if (n > YT_LIVE_MAX)
+        n = YT_LIVE_MAX;
+    for (int i = 0; i < n; i++) {
+        cJSON *item = cJSON_GetArrayItem(items, i);
+        YtBroadcast *b = &list[*count];
+        memset(b, 0, sizeof *b);
+        copy_field(item, "id", b->id, sizeof b->id);
+        cJSON *snippet = cJSON_GetObjectItemCaseSensitive(item, "snippet");
+        cJSON *st = cJSON_GetObjectItemCaseSensitive(item, "status");
+        cJSON *details = cJSON_GetObjectItemCaseSensitive(item, "contentDetails");
+        copy_field(snippet, "title", b->title, sizeof b->title);
+        copy_field(st, "lifeCycleStatus", b->lifeCycle, sizeof b->lifeCycle);
+        copy_field(st, "privacyStatus", b->privacy, sizeof b->privacy);
+        copy_field(details, "boundStreamId", b->streamId, sizeof b->streamId);
+        (*count)++;
+    }
+    cJSON_Delete(root);
+    free(resp);
+    return 0;
+}
+
+static int bind_stream(const char *broadcast_id, const char *stream_id)
+{
+    char url[256];
+    snprintf(url, sizeof url, API "liveBroadcasts/bind?id=%s&streamId=%s&part=id", broadcast_id, stream_id);
+    long status = 0;
+    char *resp = api("POST", url, "", NULL, &status);
+    int ok = resp != NULL;
+    free(resp);
+    return ok ? 0 : -1;
+}
+
+int yt_broadcast_create(const char *title, const char *privacy, YtBroadcast *out)
+{
+    char safe[96];
+    json_safe(title, safe, sizeof safe);
+    memset(out, 0, sizeof *out);
+
+    /* 1. The stream (where OBS sends the video). */
+    char body[512];
+    snprintf(body, sizeof body,
+             "{\"snippet\": {\"title\": \"%s\"}, \"cdn\": {\"ingestionType\": \"rtmp\", "
+             "\"resolution\": \"variable\", \"frameRate\": \"variable\"}}",
+             safe);
+    long status = 0;
+    char *resp = api("POST", API "liveStreams?part=snippet,cdn", body, "application/json; charset=UTF-8", &status);
+    if (!resp)
+        return -1;
+    cJSON *root = cJSON_Parse(resp);
+    copy_field(root, "id", out->streamId, sizeof out->streamId);
+    cJSON_Delete(root);
+    free(resp);
+    if (out->streamId[0] == '\0' || strcmp(out->streamId, "-") == 0) {
+        set_error("YouTube no creó el stream.");
+        return -1;
+    }
+
+    /* 2. The broadcast (the page people watch). */
+    snprintf(body, sizeof body,
+             "{\"snippet\": {\"title\": \"%s\"}, \"status\": {\"privacyStatus\": \"%s\", \"selfDeclaredMadeForKids\": false}, "
+             "\"contentDetails\": {\"enableAutoStart\": false, \"enableAutoStop\": false}}",
+             safe, privacy);
+    resp = api("POST", API "liveBroadcasts?part=snippet,status,contentDetails", body,
+               "application/json; charset=UTF-8", &status);
+    if (!resp)
+        return -1;
+    root = cJSON_Parse(resp);
+    copy_field(root, "id", out->id, sizeof out->id);
+    cJSON_Delete(root);
+    free(resp);
+    if (out->id[0] == '\0' || strcmp(out->id, "-") == 0) {
+        set_error("YouTube no creó el directo. ¿Tiene el canal los directos activados?");
+        return -1;
+    }
+
+    /* 3. Link them. */
+    if (bind_stream(out->id, out->streamId) != 0) {
+        set_error("No se pudo unir el directo con su stream.");
+        return -1;
+    }
+    snprintf(out->title, sizeof out->title, "%s", safe);
+    snprintf(out->lifeCycle, sizeof out->lifeCycle, "created");
+    snprintf(out->privacy, sizeof out->privacy, "%s", privacy);
+    return 0;
+}
+
+int yt_stream_key(const char *stream_id, char *server, size_t server_size, char *key, size_t key_size)
+{
+    char url[256];
+    snprintf(url, sizeof url, API "liveStreams?part=cdn&id=%s", stream_id);
+    long status = 0;
+    char *resp = api("GET", url, NULL, NULL, &status);
+    if (!resp)
+        return -1;
+
+    int ok = 0;
+    cJSON *root = cJSON_Parse(resp);
+    cJSON *items = root ? cJSON_GetObjectItemCaseSensitive(root, "items") : NULL;
+    cJSON *item = cJSON_GetArraySize(items) > 0 ? cJSON_GetArrayItem(items, 0) : NULL;
+    if (item) {
+        cJSON *cdn = cJSON_GetObjectItemCaseSensitive(item, "cdn");
+        cJSON *info = cJSON_GetObjectItemCaseSensitive(cdn, "ingestionInfo");
+        copy_field(info, "ingestionAddress", server, server_size);
+        copy_field(info, "streamName", key, key_size);
+        ok = key[0] && strcmp(key, "-") != 0;
+    }
+    cJSON_Delete(root);
+    free(resp);
+    return ok ? 0 : -1;
+}
+
+static int transition(const char *id, const char *to)
+{
+    char url[256];
+    snprintf(url, sizeof url, API "liveBroadcasts/transition?broadcastStatus=%s&id=%s&part=id", to, id);
+    long status = 0;
+    char *resp = api("POST", url, "", NULL, &status);
+    int ok = resp != NULL;
+    free(resp);
+    return ok ? 0 : -1;
+}
+
+int yt_broadcast_go_live(const char *id)
+{
+    /* "testing" is needed first on some channels; if it is already testing, that error is ignored. */
+    transition(id, "testing");
+    return transition(id, "live");
+}
+
+int yt_broadcast_end(const char *id)
+{
+    return transition(id, "complete");
+}

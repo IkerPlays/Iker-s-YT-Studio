@@ -1,19 +1,34 @@
-# Iker's App
+# Iker's YT Studio
 
-App homebrew para Nintendo 3DS con CFW (Luma3DS). De Iker's Studio.
+Gestiona tu canal de YouTube desde la 3DS (Nintendo 3DS con CFW, Luma3DS). De Iker's Studio.
 
-Plantilla base: compila `IkersApp.3dsx` y `IkersApp.cia` con GitHub Actions y publica
-cada versión como release.
+Usa el mismo inicio de sesión de Studio que Iker's Tube: si ya lo tienes configurado allí, aquí no hace falta nada más.
+Los archivos que lee están en `sdmc:/3ds/IkersTube/` (`studio_client.txt` y `studio_tokens.txt`).
 
-## Instalar
+## Qué hace
 
-Descarga del [último release](../../releases/latest):
-- `IkersApp.cia`: instalar con FBI.
-- `IkersApp.3dsx`: copiar a `sdmc:/3ds/`.
+- **Vídeos**: estadísticas del canal, tus últimos 25 vídeos con privacidad y vistas, y cambio de privacidad (pública, no listada, privada).
+- **Directos**: crear un directo (título con el teclado de la consola, privado por defecto), ver el servidor y la clave para OBS,
+  pasarlo a EN DIRECTO y terminarlo.
 
-## Compilar en local
+La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil con la clave que muestra la app.
 
-Necesitas devkitARM (devkitPro) y `DEVKITARM` apuntando a él:
+## Controles
+
+| Botón | Vídeos | Directos |
+|---|---|---|
+| Arriba/Abajo | elegir vídeo | elegir directo |
+| A | cambiar privacidad | ver servidor y clave |
+| X | recargar | pasar a EN DIRECTO |
+| Y | - | crear directo nuevo |
+| B | - | terminar directo |
+| L / R | cambiar de pestaña | cambiar de pestaña |
+| START | salir | salir |
+
+## Compilar
+
+Necesitas devkitARM (devkitPro) y `DEVKITARM` apuntando a él. El `romfs/cacert.pem` lo descarga el workflow
+(`build.yml`); en local bájalo con `curl -fsSL https://curl.se/ca/cacert.pem -o romfs/cacert.pem`.
 
 ```sh
 make
@@ -21,23 +36,18 @@ make
 
 ## Publicar versiones
 
-El archivo `VERSION` manda. Al hacer push a `main`:
+El archivo `VERSION` manda. Al hacer push a `main`, el workflow compila, empaqueta `.cia` y `.3dsx` y publica la release:
 
 | VERSION | Resultado |
 |---|---|
 | `0.2.0` | release **estable** |
-| `0.1.1-dev.1` | **devbuild** (prerelease) |
+| `0.2.0-dev.1` | **devbuild** (prerelease) |
 | una versión ya publicada | solo compila |
-
-Las notas de una versión pueden ir en `notes/<version>.md`; si no existen, se generan solas.
 
 ## Estructura
 
-- `source/`: código C.
-- `romfs/`: recursos empaquetados dentro de la app (`romfs:/`).
-- `assets/`: icono (48x48), banner (256x128) y jingle. Los de ahora son placeholders.
-- `app.rsf`: metadatos del CIA (título, ID único, permisos).
-- `.github/workflows/build.yml`: compila, empaqueta y publica.
-
-Antes del primer release, cambia en `app.rsf` el `UniqueId` y el `ProductCode`
-para que no choquen con otras apps, y el nombre en `Makefile` y `build.yml`.
+- `source/main.c`: interfaz (dos pantallas, pestañas).
+- `source/yt.c`, `source/yt.h`: llamadas a la API de YouTube (datos, privacidad y directos).
+- `source/net.c`, `source/net.h`: red, TLS y libcurl.
+- `vendor/cjson/`: lector JSON (de Iker's Hub).
+- `assets/`: icono, banner y jingle (formato estéreo 16 bit 32 kHz, el que exige bannertool).

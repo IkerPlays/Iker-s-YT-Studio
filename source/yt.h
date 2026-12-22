@@ -28,3 +28,22 @@ int yt_channel(YtChannel *out);
 /* Fills up to YT_VIDEO_MAX latest uploads. Returns 0 on success. */
 int yt_videos(YtVideo *list, int *count);
 int yt_set_privacy(const char *video_id, const char *privacy);
+
+/* ---- live broadcasts (YouTube Live API) ---- */
+#define YT_LIVE_MAX 10
+
+typedef struct {
+    char id[32];       /* broadcast id */
+    char streamId[32]; /* the stream OBS sends to */
+    char title[96];
+    char lifeCycle[24]; /* created, ready, testing, live, complete, ... */
+    char privacy[16];
+} YtBroadcast;
+
+int yt_broadcasts(YtBroadcast *list, int *count);
+/* Creates the stream and the broadcast and links them. */
+int yt_broadcast_create(const char *title, const char *privacy, YtBroadcast *out);
+/* The address and key to put in OBS for this stream. */
+int yt_stream_key(const char *stream_id, char *server, size_t server_size, char *key, size_t key_size);
+int yt_broadcast_go_live(const char *id);
+int yt_broadcast_end(const char *id);
