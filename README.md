@@ -4,6 +4,7 @@ Gestiona tu canal de YouTube desde la 3DS (Nintendo 3DS con CFW, Luma3DS). De Ik
 
 Usa el mismo inicio de sesión de Studio que Iker's Tube: si ya lo tienes configurado allí, aquí no hace falta nada más.
 Los archivos que lee están en `sdmc:/3ds/IkersTube/` (`studio_client.txt` y `studio_tokens.txt`).
+Los errores se guardan en `sdmc:/3ds/IkersYTStudio/log.txt`.
 
 ## Qué hace
 

@@ -6,20 +6,29 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 /* Same files Iker's Tube writes, so signing in once in Tube is enough. */
 #define CLIENT_PATH "sdmc:/3ds/IkersTube/studio_client.txt" /* line 1: client id, line 2: secret */
 #define TOKENS_PATH "sdmc:/3ds/IkersTube/studio_tokens.txt" /* line 1: refresh token */
 #define API         "https://www.googleapis.com/youtube/v3/"
 #define TOKEN_URL   "https://oauth2.googleapis.com/token"
+#define LOG_DIR     "sdmc:/3ds/IkersYTStudio"
+#define LOG_PATH    "sdmc:/3ds/IkersYTStudio/log.txt"
 
 static char client_id[256], client_secret[256], refresh_token[512], access_token[2048];
 static char last_error[200];
 static int ready;
 
+/* Keeps the last problem for the screen and adds it to log.txt on the SD card. */
 static void set_error(const char *msg)
 {
     snprintf(last_error, sizeof last_error, "%s", msg);
+    FILE *f = fopen(LOG_PATH, "a");
+    if (f) {
+        fprintf(f, "%s\n", msg);
+        fclose(f);
+    }
 }
 
 const char *yt_error(void)
@@ -174,6 +183,7 @@ static void copy_field(cJSON *obj, const char *key, char *dst, size_t size)
 int yt_init(void)
 {
     ready = 0;
+    mkdir(LOG_DIR, 0777);
     if (!load_files())
         return 0;
     ready = refresh_access();
