@@ -64,10 +64,21 @@ jobs:
           # El número de versión del título tiene que crecer en cada build para que el CIA
           # se instale encima del anterior (también en devbuilds).
           n=${GITHUB_RUN_NUMBER}
-          tools/bannertool makebanner -i assets/banner.png -a assets/jingle.wav -o IkersYTStudio.bnr
-          tools/bannertool makesmdh -s "Iker's YT Studio" -l "Gestiona tu canal de YouTube desde la 3DS" \
+          : > pkg.log
+          # Si un paso falla, sus últimas líneas salen como anotaciones (visibles sin iniciar sesión).
+          pkg() {
+            if ! "$@" >> pkg.log 2>&1; then
+              tail -n 15 pkg.log | while IFS= read -r l; do echo "::error::${l}"; done
+              echo "::error::Falló: $*"
+              exit 1
+            fi
+          }
+          echo "::notice::Ficheros: $(ls -1 | tr '\n' ' ')"
+          echo "::notice::ELF: $(ls -la IkersYTStudio.elf 2>&1 | tr -s ' ')"
+          pkg tools/bannertool makebanner -i assets/banner.png -a assets/jingle.wav -o IkersYTStudio.bnr
+          pkg tools/bannertool makesmdh -s "Iker's YT Studio" -l "Gestiona tu canal de YouTube desde la 3DS" \
             -p "Iker's Studio" -i assets/icon.png -f visible,nosavebackups -o IkersYTStudio.icn
-          tools/makerom -f cia -o IkersYTStudio.cia -target t -exefslogo \
+          pkg tools/makerom -f cia -o IkersYTStudio.cia -target t -exefslogo \
             -elf IkersYTStudio.elf -rsf app.rsf -banner IkersYTStudio.bnr -icon IkersYTStudio.icn \
             -major $((n >> 10)) -minor $(((n >> 4) & 63)) -micro $((n & 15))
           mkdir dist
