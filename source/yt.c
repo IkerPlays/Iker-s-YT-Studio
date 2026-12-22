@@ -484,3 +484,60 @@ int yt_broadcast_end(const char *id)
 {
     return transition(id, "complete");
 }
+
+static int set_string(cJSON *obj, const char *key, const char *value)
+{
+    cJSON *s = cJSON_CreateString(value);
+    if (!s)
+        return 0;
+    cJSON_DeleteItemFromObjectCaseSensitive(obj, key);
+    cJSON_AddItemToObject(obj, key, s);
+    return 1;
+}
+
+int yt_set_title(const char *video_id, const char *title)
+{
+    char url[256];
+    snprintf(url, sizeof url, API "videos?part=snippet&id=%s", video_id);
+    long status = 0;
+    char *resp = api("GET", url, NULL, NULL, &status);
+    if (!resp)
+        return -1;
+
+    /* The update replaces the whole snippet, so the current one is copied and only the title changes. */
+    cJSON *root = cJSON_Parse(resp);
+    cJSON *items = root ? cJSON_GetObjectItemCaseSensitive(root, "items") : NULL;
+    cJSON *item = cJSON_GetArraySize(items) > 0 ? cJSON_GetArrayItem(items, 0) : NULL;
+    cJSON *current = item ? cJSON_GetObjectItemCaseSensitive(item, "snippet") : NULL;
+    if (!current) {
+        cJSON_Delete(root);
+        free(resp);
+        set_error("No encuentro ese vídeo.");
+        return -1;
+    }
+
+    cJSON *snippet = cJSON_Duplicate(current, 1);
+    cJSON_Delete(root);
+    free(resp);
+    if (!snippet) {
+        set_error("Sin memoria.");
+        return -1;
+    }
+    set_string(snippet, "title", title);
+
+    cJSON *update = cJSON_CreateObject();
+    set_string(update, "id", video_id);
+    cJSON_AddItemToObject(update, "snippet", snippet);
+    char *body = cJSON_PrintUnformatted(update);
+    cJSON_Delete(update);
+    if (!body) {
+        set_error("Sin memoria.");
+        return -1;
+    }
+
+    resp = api("PUT", API "videos?part=snippet", body, "application/json; charset=UTF-8", &status);
+    free(body);
+    int ok = resp != NULL;
+    free(resp);
+    return ok ? 0 : -1;
+}

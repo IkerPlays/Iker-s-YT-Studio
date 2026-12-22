@@ -7,7 +7,7 @@ Los archivos que lee están en `sdmc:/3ds/IkersTube/` (`studio_client.txt` y `st
 
 ## Qué hace
 
-- **Vídeos**: estadísticas del canal, tus últimos 25 vídeos con privacidad y vistas, y cambio de privacidad (pública, no listada, privada).
+- **Vídeos**: estadísticas del canal, tus últimos 25 vídeos con privacidad y vistas, cambio de privacidad (pública, no listada, privada) y título.
 - **Directos**: crear un directo (título con el teclado de la consola, privado por defecto), ver el servidor y la clave para OBS,
   pasarlo a EN DIRECTO y terminarlo.
 
@@ -20,7 +20,7 @@ La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil c
 | Arriba/Abajo | elegir vídeo | elegir directo |
 | A | cambiar privacidad | ver servidor y clave |
 | X | recargar | pasar a EN DIRECTO |
-| Y | - | crear directo nuevo |
+| Y | editar título | crear directo nuevo |
 | B | - | terminar directo |
 | L / R | cambiar de pestaña | cambiar de pestaña |
 | START | salir | salir |

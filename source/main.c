@@ -109,6 +109,7 @@ static void draw_bottom(void)
     if (tab == TAB_VIDEOS) {
         printf("Arriba/Abajo  elegir vídeo\n");
         printf("A   cambiar privacidad\n");
+        printf("Y   editar título\n");
         printf("X   recargar\n");
     } else {
         printf("Arriba/Abajo  elegir directo\n");
@@ -161,6 +162,25 @@ static void reload_live(void)
     set_status("Directos cargados");
 }
 
+static void edit_title(void)
+{
+    if (videoCount == 0)
+        return;
+    char title[96];
+    if (!ask_text("Nuevo título del vídeo", "Guardar", title, sizeof title)) {
+        set_status("Cancelado");
+        return;
+    }
+    busy("Guardando título...");
+    YtVideo *v = &videos[videoSel];
+    if (yt_set_title(v->id, title) == 0) {
+        snprintf(v->title, sizeof v->title, "%s", title);
+        set_status("Título cambiado");
+    } else {
+        set_status(yt_error());
+    }
+}
+
 static void change_privacy(void)
 {
     if (videoCount == 0)
@@ -177,13 +197,13 @@ static void change_privacy(void)
 }
 
 /* Asks for a title with the system keyboard. Returns 1 when the user accepted a non-empty text. */
-static int ask_title(char *out, size_t size)
+static int ask_text(const char *hint, const char *accept, char *out, size_t size)
 {
     SwkbdState swkbd;
     swkbdInit(&swkbd, SWKBD_TYPE_NORMAL, 2, 60);
-    swkbdSetHintText(&swkbd, "Título del directo");
+    swkbdSetHintText(&swkbd, hint);
     swkbdSetButton(&swkbd, SWKBD_BUTTON_LEFT, "Cancelar", false);
-    swkbdSetButton(&swkbd, SWKBD_BUTTON_RIGHT, "Crear", true);
+    swkbdSetButton(&swkbd, SWKBD_BUTTON_RIGHT, accept, true);
     out[0] = '\0';
     if (swkbdInputText(&swkbd, out, size) != SWKBD_BUTTON_RIGHT)
         return 0;
@@ -193,7 +213,7 @@ static int ask_title(char *out, size_t size)
 static void create_broadcast(void)
 {
     char title[96];
-    if (!ask_title(title, sizeof title)) {
+    if (!ask_text("Título del directo", "Crear", title, sizeof title)) {
         set_status("Cancelado");
         return;
     }
@@ -301,6 +321,10 @@ int main(int argc, char **argv)
             }
             if (down & KEY_A) {
                 change_privacy();
+                draw();
+            }
+            if (down & KEY_Y) {
+                edit_title();
                 draw();
             }
             if ((down & KEY_DOWN) && videoSel < videoCount - 1) {

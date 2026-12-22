@@ -47,3 +47,6 @@ int yt_broadcast_create(const char *title, const char *privacy, YtBroadcast *out
 int yt_stream_key(const char *stream_id, char *server, size_t server_size, char *key, size_t key_size);
 int yt_broadcast_go_live(const char *id);
 int yt_broadcast_end(const char *id);
+
+/* Changes the title of one of your videos. Keeps the rest of its snippet (description, tags, category). */
+int yt_set_title(const char *video_id, const char *title);
