@@ -20,6 +20,7 @@ static YtBroadcast broadcasts[YT_LIVE_MAX];
 static int broadcastCount, broadcastSel;
 
 static int tab = TAB_VIDEOS;
+static u64 endArmedUntil; /* B was pressed once to end a broadcast */
 static u64 liveNextRefresh; /* when the viewer counts are read again */
 static char status[160] = "";
 static char detail[256] = ""; /* stream server and key, shown after pressing A on a broadcast */
@@ -504,7 +505,14 @@ int main(int argc, char **argv)
                 draw();
             }
             if (down & KEY_B) {
-                end_live();
+                /* Ending a broadcast cuts the stream: a second B within 5 seconds confirms it. */
+                if (endArmedUntil && osGetTime() < endArmedUntil) {
+                    endArmedUntil = 0;
+                    end_live();
+                } else {
+                    endArmedUntil = osGetTime() + 5000;
+                    set_status("Pulsa B otra vez en 5 s para TERMINAR el directo");
+                }
                 draw();
             }
             if (down & KEY_SELECT) {
