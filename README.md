@@ -27,6 +27,8 @@ La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil c
 | B | - | terminar directo |
 | SELECT | ver comentarios (en ellos: volver) | abrir chat (en el chat: volver) |
 | L / R | cambiar de pestaña | cambiar de pestaña |
+
+Sin inicio de sesión, X vuelve a intentarlo.
 | START | salir | salir |
 
 ## Compilar

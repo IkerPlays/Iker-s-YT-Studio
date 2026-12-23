@@ -450,7 +450,16 @@ int main(int argc, char **argv)
             switch_tab(TAB_LIVE);
         } else if (down & KEY_L && tab != TAB_VIDEOS) {
             switch_tab(TAB_VIDEOS);
-        } else if (yt_signed_in() && tab == TAB_VIDEOS) {
+        } else if (!yt_signed_in()) {
+            /* Without a login only X works: it tries again, e.g. after signing in on Iker's Tube. */
+            if (down & KEY_X) {
+                if (yt_init())
+                    reload_videos();
+                else
+                    set_status(yt_error());
+                draw();
+            }
+        } else if (tab == TAB_VIDEOS) {
             if (down & KEY_X) {
                 reload_videos();
                 draw();
@@ -475,7 +484,7 @@ int main(int argc, char **argv)
                 videoSel--;
                 draw();
             }
-        } else if (yt_signed_in() && tab == TAB_LIVE) {
+        } else if (tab == TAB_LIVE) {
             if (down & KEY_Y) {
                 create_broadcast();
                 draw();
