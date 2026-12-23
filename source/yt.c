@@ -25,6 +25,11 @@ static int ready;
 static void set_error(const char *msg)
 {
     snprintf(last_error, sizeof last_error, "%s", msg);
+    /* The chat asks again every few seconds: write the same problem only once in a row. */
+    static char logged[200];
+    if (strcmp(logged, msg) == 0)
+        return;
+    snprintf(logged, sizeof logged, "%s", msg);
     FILE *f = fopen(LOG_PATH, "a");
     if (f) {
         fprintf(f, "%s\n", msg);

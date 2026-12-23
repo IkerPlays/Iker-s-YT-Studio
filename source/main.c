@@ -86,7 +86,7 @@ static void flip(void)
 static int ask_text(const char *hint, const char *accept, char *out, size_t size)
 {
     SwkbdState swkbd;
-    swkbdInit(&swkbd, SWKBD_TYPE_NORMAL, 2, 200);
+    swkbdInit(&swkbd, SWKBD_TYPE_NORMAL, 2, (int)size - 1);
     swkbdSetHintText(&swkbd, hint);
     swkbdSetButton(&swkbd, SWKBD_BUTTON_LEFT, "Cancelar", false);
     swkbdSetButton(&swkbd, SWKBD_BUTTON_RIGHT, accept, true);
@@ -107,7 +107,7 @@ static void draw_top(void)
         if (commentCount == 0)
             printf("(sin comentarios)\n");
         for (int i = 0; i < commentCount; i++) {
-            printf("%.12s (%s likes): %.20s\n", comments[i].author, comments[i].likes, comments[i].text);
+            printf("%.12s (%s): %.30s\n", comments[i].author, comments[i].likes, comments[i].text);
         }
         return;
     }
@@ -122,7 +122,7 @@ static void draw_top(void)
         return;
     }
 
-    printf("Iker's YT Studio   %s  %s\n",
+    printf("Iker's YT Studio %s  %s  %s\n", APP_VERSION,
            tab == TAB_VIDEOS ? "[VIDEOS]" : " Videos ",
            tab == TAB_LIVE ? "[DIRECTOS]" : " Directos ");
     printf("----------------------------------------\n");
@@ -156,7 +156,7 @@ static void draw_bottom(void)
 {
     consoleSelect(&bottomScreen);
     consoleClear();
-    printf("%.48s\n", status);
+    printf("%s\n", status);
     if (detail[0])
         printf("\n%s\n", detail);
     printf("\n");
