@@ -93,7 +93,10 @@ static void copy_google_error(const char *json)
     }
     cJSON *desc = cJSON_GetObjectItemCaseSensitive(root, "error_description");
     cJSON *err = cJSON_GetObjectItemCaseSensitive(root, "error");
-    if (cJSON_IsString(desc))
+    if (cJSON_IsString(err) && strcmp(err->valuestring, "invalid_grant") == 0)
+        /* Google ends the login after some days in "testing" mode, or when it is revoked. */
+        set_error("La sesión de Studio caducó. Vuelve a iniciarla en Iker's Tube (pestaña Studio).");
+    else if (cJSON_IsString(desc))
         set_error(desc->valuestring);
     else if (cJSON_IsString(err))
         set_error(err->valuestring);
