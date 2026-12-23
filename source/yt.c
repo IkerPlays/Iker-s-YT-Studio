@@ -605,10 +605,10 @@ int yt_chat_poll(const char *chat_id, char *token, size_t token_size, int *poll_
 {
     char url[600];
     if (token[0])
-        snprintf(url, sizeof url, API "liveChat/messages?part=snippet,authorDetails&maxResults=200&liveChatId=%s&pageToken=%s",
+        snprintf(url, sizeof url, API "liveChat/messages?part=snippet,authorDetails&maxResults=50&liveChatId=%s&pageToken=%s",
                  chat_id, token);
     else
-        snprintf(url, sizeof url, API "liveChat/messages?part=snippet,authorDetails&maxResults=200&liveChatId=%s", chat_id);
+        snprintf(url, sizeof url, API "liveChat/messages?part=snippet,authorDetails&maxResults=50&liveChatId=%s", chat_id);
 
     long status = 0;
     char *resp = api("GET", url, NULL, NULL, &status);

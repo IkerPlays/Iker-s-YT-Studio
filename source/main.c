@@ -20,6 +20,7 @@ static YtBroadcast broadcasts[YT_LIVE_MAX];
 static int broadcastCount, broadcastSel;
 
 static int tab = TAB_VIDEOS;
+static u64 liveNextRefresh; /* when the viewer counts are read again */
 static char status[160] = "";
 static char detail[256] = ""; /* stream server and key, shown after pressing A on a broadcast */
 
@@ -400,8 +401,10 @@ static void switch_tab(int to)
 {
     tab = to;
     detail[0] = '\0';
-    if (tab == TAB_LIVE && yt_signed_in())
+    if (tab == TAB_LIVE && yt_signed_in()) {
         reload_live();
+        liveNextRefresh = osGetTime() + 30000;
+    }
     draw();
 }
 
@@ -518,6 +521,16 @@ int main(int argc, char **argv)
                 detail[0] = '\0';
                 draw();
             }
+        }
+
+        /* While the live list is open, refresh the viewer counts every 30 seconds. */
+        if (!chatOpen && !commentsOpen && tab == TAB_LIVE && yt_signed_in() && osGetTime() >= liveNextRefresh) {
+            for (int i = 0; i < broadcastCount; i++) {
+                if (strcmp(broadcasts[i].lifeCycle, "live") == 0)
+                    yt_fill_viewers(&broadcasts[i]);
+            }
+            liveNextRefresh = osGetTime() + 30000;
+            draw_top();
         }
 
         flip();
