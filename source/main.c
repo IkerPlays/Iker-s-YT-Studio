@@ -268,6 +268,8 @@ static void edit_title(void)
     }
 }
 
+static void show_key(void);
+
 static void create_broadcast(void)
 {
     char title[96];
@@ -289,6 +291,7 @@ static void create_broadcast(void)
             break;
         }
     }
+    show_key(); /* OBS needs this right away */
     set_status("Creado como privado. Mete la clave en OBS y pulsa X cuando emita.");
 }
 
