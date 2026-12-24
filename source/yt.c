@@ -725,9 +725,12 @@ int yt_fill_viewers(YtBroadcast *b)
     return 0;
 }
 
-/* YouTube sends comments as HTML: turn <br> into spaces and drop the other tags. */
+/* YouTube sends comments as HTML: <br> becomes a space, other tags go, and the usual entities are decoded. */
 static void plain_text(const char *in, char *out, size_t size)
 {
+    static const struct { const char *name; char ch; } entities[] = {
+        {"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&#39;", '\''}, {"&apos;", '\''}, {"&nbsp;", ' '},
+    };
     size_t j = 0;
     int in_tag = 0;
     for (size_t i = 0; in[i] && j + 1 < size; i++) {
@@ -741,8 +744,23 @@ static void plain_text(const char *in, char *out, size_t size)
             in_tag = 0;
             continue;
         }
-        if (!in_tag)
-            out[j++] = in[i];
+        if (in_tag)
+            continue;
+        if (in[i] == '&') {
+            int decoded = 0;
+            for (size_t e = 0; e < sizeof entities / sizeof entities[0]; e++) {
+                size_t n = strlen(entities[e].name);
+                if (strncmp(in + i, entities[e].name, n) == 0) {
+                    out[j++] = entities[e].ch;
+                    i += n - 1;
+                    decoded = 1;
+                    break;
+                }
+            }
+            if (decoded)
+                continue;
+        }
+        out[j++] = in[i];
     }
     out[j] = '\0';
 }
