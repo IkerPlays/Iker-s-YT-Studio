@@ -8,7 +8,7 @@ Los errores se guardan en `sdmc:/3ds/IkersYTStudio/log.txt`.
 
 ## Qué hace
 
-- **Vídeos**: estadísticas del canal, tus últimos 25 vídeos con privacidad y vistas, cambio de privacidad (pública, no listada, privada) y título.
+- **Vídeos**: estadísticas del canal, tus vídeos (25 por página, hasta 50) con privacidad y vistas, cambio de privacidad (pública, no listada, privada) y título.
 - **Directos**: crear un directo (título con el teclado de la consola, privado por defecto), ver el servidor y la clave para OBS,
   pasarlo a EN DIRECTO y terminarlo.
 - **Comentarios**: los últimos comentarios del vídeo seleccionado (SELECT en la pestaña de vídeos).
@@ -23,6 +23,7 @@ La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil c
 | Arriba/Abajo | elegir vídeo | elegir directo |
 | A | cambiar privacidad | ver servidor y clave |
 | X | recargar | pasar a EN DIRECTO |
+| B | cargar más vídeos | terminar directo (pulsar dos veces en 5 s) |
 | Y | editar título | crear directo nuevo |
 | B | - | terminar directo (pulsar dos veces en 5 s) |
 | SELECT | ver comentarios (en ellos: volver) | abrir chat (en el chat: volver) |

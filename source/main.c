@@ -133,6 +133,7 @@ static void draw_top(void)
         if (channelLoaded) {
             printf("%.44s\n", channel.title);
             printf("Suscriptores: %s   Vistas: %s   Vídeos: %s\n", channel.subscribers, channel.views, channel.videos);
+            printf("Mostrando %d%s\n", videoCount, yt_has_more_videos() ? " (hay más: B)" : "");
         }
         printf("----------------------------------------\n");
         for (int i = 0; i < videoCount; i++) {
