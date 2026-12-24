@@ -152,6 +152,8 @@ static void draw_top(void)
         }
         if (broadcastCount == 0)
             printf("(sin directos: pulsa Y para crear uno)\n");
+        if (broadcastCount == 0)
+            printf("Si falla al crear, activa los directos\nen YouTube Studio (web) del canal.\n");
     }
 }
 
