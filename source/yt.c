@@ -33,6 +33,7 @@ static void set_error(const char *msg)
     FILE *f = fopen(LOG_PATH, "a");
     if (f) {
         /* Keep the card from filling up: past 256 KB the log starts again. */
+        fseek(f, 0, SEEK_END); /* append mode does not always start at the end */
         if (ftell(f) > 256 * 1024) {
             fclose(f);
             f = fopen(LOG_PATH, "w");
