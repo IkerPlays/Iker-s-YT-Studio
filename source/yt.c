@@ -346,8 +346,10 @@ int yt_videos(YtVideo *list, int *count)
 
 int yt_videos_more(YtVideo *list, int *count)
 {
-    if (!next_page[0] || uploads_id[0] == '\0' || *count >= YT_VIDEO_MAX)
-        return 0; /* nothing more */
+    if (*count >= YT_VIDEO_MAX)
+        next_page[0] = '\0'; /* the list is full: nothing more to show */
+    if (!next_page[0] || uploads_id[0] == '\0')
+        return 0;
     return fetch_video_page(list, count);
 }
 
