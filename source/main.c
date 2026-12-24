@@ -176,7 +176,11 @@ static void draw_bottom(void)
         printf("START   salir\n");
         return;
     }
-    if (tab == TAB_VIDEOS) {
+    if (!yt_signed_in()) {
+        printf("Inicia sesión en Iker's Tube (pestaña Studio)\n");
+        printf("y después pulsa aquí:\n");
+        printf("X   reintentar\n");
+    } else if (tab == TAB_VIDEOS) {
         printf("Arriba/Abajo  elegir vídeo\n");
         printf("A   cambiar privacidad\n");
         printf("Y   editar título\n");
