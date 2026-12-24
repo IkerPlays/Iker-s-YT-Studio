@@ -336,7 +336,10 @@ static void go_live(void)
         set_status("Pasado a EN DIRECTO");
         reload_live();
     } else {
-        set_status(yt_error());
+        /* The usual cause: OBS is not sending yet. */
+        char msg[160];
+        snprintf(msg, sizeof msg, "%.100s. ¿OBS ya emite con la clave?", yt_error());
+        set_status(msg);
     }
 }
 
