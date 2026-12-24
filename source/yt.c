@@ -254,30 +254,34 @@ static int uploads_playlist(char *out, size_t size)
     return ok;
 }
 
-int yt_videos(YtVideo *list, int *count)
+static char uploads_id[64], next_page[256];
+
+/* Asks for one page of uploads and appends it to the list (after the ones already there). */
+static int fetch_video_page(YtVideo *list, int *count)
 {
-    *count = 0;
+    int first = *count;
+    char url[600];
+    if (next_page[0])
+        snprintf(url, sizeof url, API "playlistItems?part=snippet&maxResults=%d&playlistId=%s&pageToken=%s",
+                 YT_VIDEO_PAGE, uploads_id, next_page);
+    else
+        snprintf(url, sizeof url, API "playlistItems?part=snippet&maxResults=%d&playlistId=%s", YT_VIDEO_PAGE, uploads_id);
 
-    char uploads[64];
-    if (!uploads_playlist(uploads, sizeof uploads))
-        return -1;
-
-    /* 1. The latest uploads: id and title. */
-    char url[512];
-    snprintf(url, sizeof url, API "playlistItems?part=snippet&maxResults=%d&playlistId=%s", YT_VIDEO_MAX, uploads);
     long status = 0;
     char *resp = api("GET", url, NULL, NULL, &status);
     if (!resp)
         return -1;
 
+    next_page[0] = '\0';
     cJSON *root = cJSON_Parse(resp);
+    cJSON *token = root ? cJSON_GetObjectItemCaseSensitive(root, "nextPageToken") : NULL;
+    if (cJSON_IsString(token))
+        snprintf(next_page, sizeof next_page, "%s", token->valuestring);
     cJSON *items = root ? cJSON_GetObjectItemCaseSensitive(root, "items") : NULL;
     int n = cJSON_GetArraySize(items);
-    if (n > YT_VIDEO_MAX)
-        n = YT_VIDEO_MAX;
 
-    char ids[YT_VIDEO_MAX * 13 + 1] = "";
-    for (int i = 0; i < n; i++) {
+    char ids[YT_VIDEO_PAGE * 13 + 1] = "";
+    for (int i = 0; i < n && *count < YT_VIDEO_MAX; i++) {
         cJSON *item = cJSON_GetArrayItem(items, i);
         cJSON *snippet = cJSON_GetObjectItemCaseSensitive(item, "snippet");
         cJSON *res = cJSON_GetObjectItemCaseSensitive(snippet, "resourceId");
@@ -298,12 +302,13 @@ int yt_videos(YtVideo *list, int *count)
     cJSON_Delete(root);
     free(resp);
 
-    if (*count == 0)
+    if (*count == first)
         return 0;
 
-    /* 2. Privacy and views of those videos. */
-    snprintf(url, sizeof url, API "videos?part=status,statistics&id=%s", ids);
-    resp = api("GET", url, NULL, NULL, &status);
+    /* Privacy and views of the new ones. */
+    char url2[600];
+    snprintf(url2, sizeof url2, API "videos?part=status,statistics&id=%s", ids);
+    resp = api("GET", url2, NULL, NULL, &status);
     if (!resp)
         return 0; /* the list is still useful without the extra fields */
 
@@ -315,7 +320,7 @@ int yt_videos(YtVideo *list, int *count)
         cJSON *id = cJSON_GetObjectItemCaseSensitive(item, "id");
         if (!cJSON_IsString(id))
             continue;
-        for (int j = 0; j < *count; j++) {
+        for (int j = first; j < *count; j++) {
             if (strcmp(list[j].id, id->valuestring) != 0)
                 continue;
             cJSON *status_obj = cJSON_GetObjectItemCaseSensitive(item, "status");
@@ -328,6 +333,27 @@ int yt_videos(YtVideo *list, int *count)
     cJSON_Delete(root);
     free(resp);
     return 0;
+}
+
+int yt_videos(YtVideo *list, int *count)
+{
+    *count = 0;
+    next_page[0] = '\0';
+    if (!uploads_playlist(uploads_id, sizeof uploads_id))
+        return -1;
+    return fetch_video_page(list, count);
+}
+
+int yt_videos_more(YtVideo *list, int *count)
+{
+    if (!next_page[0] || uploads_id[0] == '\0' || *count >= YT_VIDEO_MAX)
+        return 0; /* nothing more */
+    return fetch_video_page(list, count);
+}
+
+int yt_has_more_videos(void)
+{
+    return next_page[0] != '\0';
 }
 
 int yt_set_privacy(const char *video_id, const char *privacy)

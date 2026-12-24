@@ -1,7 +1,8 @@
 #pragma once
 #include <3ds.h>
 
-#define YT_VIDEO_MAX 25
+#define YT_VIDEO_MAX 50 /* most videos kept in the list */
+#define YT_VIDEO_PAGE 25 /* videos asked for each time */
 
 typedef struct {
     char title[96];
@@ -27,6 +28,9 @@ const char *yt_error(void);
 int yt_channel(YtChannel *out);
 /* Fills up to YT_VIDEO_MAX latest uploads. Returns 0 on success. */
 int yt_videos(YtVideo *list, int *count);
+/* Adds the next page of uploads to the list. Does nothing when there are no more. */
+int yt_videos_more(YtVideo *list, int *count);
+int yt_has_more_videos(void);
 int yt_set_privacy(const char *video_id, const char *privacy);
 
 /* ---- live broadcasts (YouTube Live API) ---- */

@@ -180,6 +180,8 @@ static void draw_bottom(void)
         printf("A   cambiar privacidad\n");
         printf("Y   editar título\n");
         printf("X   recargar\n");
+        if (yt_has_more_videos())
+            printf("B   cargar más vídeos\n");
     } else {
         printf("Arriba/Abajo  elegir directo\n");
         printf("Y   crear directo nuevo\n");
@@ -217,6 +219,19 @@ static void reload_videos(void)
     if (videoSel >= videoCount)
         videoSel = videoCount > 0 ? videoCount - 1 : 0;
     set_status(channelLoaded ? "Listo" : yt_error());
+}
+
+static void load_more_videos(void)
+{
+    if (!yt_has_more_videos()) {
+        set_status("No hay más vídeos");
+        return;
+    }
+    busy("Cargando más vídeos...");
+    if (yt_videos_more(videos, &videoCount) != 0)
+        set_status(yt_error());
+    else
+        set_status("Más vídeos cargados");
 }
 
 static void reload_live(void)
@@ -481,6 +496,10 @@ int main(int argc, char **argv)
             }
             if (down & KEY_SELECT) {
                 load_comments();
+                draw();
+            }
+            if (down & KEY_B) {
+                load_more_videos();
                 draw();
             }
             if ((down & KEY_DOWN) && videoSel < videoCount - 1) {
