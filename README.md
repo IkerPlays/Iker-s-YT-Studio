@@ -25,7 +25,6 @@ La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil c
 | X | recargar | pasar a EN DIRECTO |
 | B | cargar más vídeos | terminar directo (pulsar dos veces en 5 s) |
 | Y | editar título | crear directo nuevo |
-| B | - | terminar directo (pulsar dos veces en 5 s) |
 | SELECT | ver comentarios (en ellos: volver) | abrir chat (en el chat: volver) |
 | L / R | cambiar de pestaña | cambiar de pestaña |
 
@@ -47,8 +46,8 @@ El archivo `VERSION` manda. Al hacer push a `main`, el workflow compila, empaque
 
 | VERSION | Resultado |
 |---|---|
-| `0.2.0` | release **estable** |
-| `0.2.0-dev.1` | **devbuild** (prerelease) |
+| `1.0.0` | release **estable** |
+| `0.9.0-dev.3` | **devbuild** (prerelease) |
 | una versión ya publicada | solo compila |
 
 ## Estructura
