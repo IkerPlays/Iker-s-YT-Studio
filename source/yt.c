@@ -32,6 +32,13 @@ static void set_error(const char *msg)
     snprintf(logged, sizeof logged, "%s", msg);
     FILE *f = fopen(LOG_PATH, "a");
     if (f) {
+        /* Keep the card from filling up: past 256 KB the log starts again. */
+        if (ftell(f) > 256 * 1024) {
+            fclose(f);
+            f = fopen(LOG_PATH, "w");
+            if (!f)
+                return;
+        }
         fprintf(f, "%s\n", msg);
         fclose(f);
     }
