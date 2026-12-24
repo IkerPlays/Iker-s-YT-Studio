@@ -315,8 +315,13 @@ static void create_broadcast(void)
 
 static void show_key(void)
 {
-    if (broadcastCount == 0 || broadcasts[broadcastSel].streamId[0] == '\0')
+    if (broadcastCount == 0)
         return;
+    const char *sid = broadcasts[broadcastSel].streamId;
+    if (sid[0] == '\0' || strcmp(sid, "-") == 0) {
+        set_status("Este directo no tiene stream: créalo desde aquí (Y)");
+        return;
+    }
     busy("Pidiendo la clave...");
     char server[160] = "", key[96] = "";
     if (yt_stream_key(broadcasts[broadcastSel].streamId, server, sizeof server, key, sizeof key) == 0) {
