@@ -16,6 +16,14 @@ Los errores se guardan en `sdmc:/3ds/IkersYTStudio/log.txt`.
 
 La 3DS no puede enviar vídeo: el directo lo emite OBS desde el PC o el móvil con la clave que muestra la app.
 
+## Pantalla
+
+- Verde: estados correctos, vídeos públicos y datos de canal.
+- Amarillo: vídeos no listados y directos en preparación.
+- Rojo: errores y directos en vivo (con espectadores).
+- El elemento seleccionado sale con el fondo invertido y la lista sigue el cursor.
+- El panel inferior muestra el estado y los atajos de la pestaña activa.
+
 ## Controles
 
 | Botón | Vídeos | Directos |
@@ -46,8 +54,8 @@ El archivo `VERSION` manda. Al hacer push a `main`, el workflow compila, empaque
 
 | VERSION | Resultado |
 |---|---|
+| `1.1.0-dev.1` | **devbuild** (prerelease): interfaz con colores, estados y lista con desplazamiento |
 | `1.0.0` | release **estable** |
-| `0.9.0-dev.3` | **devbuild** (prerelease) |
 | una versión ya publicada | solo compila |
 
 ## Estructura
