@@ -73,9 +73,30 @@ static const char *next_privacy(const char *p)
     return "public";
 }
 
+/* Status line level: 0 info, 1 ok (green), 2 problem (red). */
+static int statusLevel;
+
 static void set_status(const char *msg)
 {
     snprintf(status, sizeof status, "%s", msg);
+    statusLevel = 0;
+}
+
+static void set_ok(const char *msg)
+{
+    snprintf(status, sizeof status, "%s", msg);
+    statusLevel = 1;
+}
+
+static void set_bad(const char *msg)
+{
+    snprintf(status, sizeof status, "%s", msg);
+    statusLevel = 2;
+}
+
+static void set_error_status(void)
+{
+    set_bad(yt_error());
 }
 
 static void flip(void)
@@ -98,107 +119,171 @@ static int ask_text(const char *hint, const char *accept, char *out, size_t size
     return out[0] != '\0';
 }
 
+/* ANSI colours the libctru console understands. */
+#define C_RESET "\x1b[0m"
+#define C_BOLD  "\x1b[1m"
+#define C_SEL   "\x1b[7m"      /* selected row: inverted */
+#define C_TITLE "\x1b[33;1m"   /* yellow, bold */
+#define C_OK    "\x1b[32;1m"   /* green */
+#define C_WARN  "\x1b[33m"     /* yellow */
+#define C_BAD   "\x1b[31;1m"   /* red, bold */
+#define C_KEY   "\x1b[36;1m"   /* cyan, bold: the buttons */
+#define C_NICK  "\x1b[36m"     /* cyan: authors */
+#define C_MUTED "\x1b[37m"     /* light grey */
+#define RULE    "--------------------------------------------------"
+
+#define ROWS_VISIBLE 8
+
+/* First row to show so that `sel` stays on screen. */
+static int window_start(int count, int sel, int visible)
+{
+    int first = sel - visible / 2;
+    if (first > count - visible)
+        first = count - visible;
+    return first < 0 ? 0 : first;
+}
+
+static const char *privacy_colour(const char *p)
+{
+    if (strcmp(p, "public") == 0)
+        return C_OK;
+    if (strcmp(p, "unlisted") == 0)
+        return C_WARN;
+    if (strcmp(p, "private") == 0)
+        return C_MUTED;
+    return C_MUTED;
+}
+
+static void draw_header(void)
+{
+    printf(C_TITLE " Iker's YT Studio " C_RESET C_MUTED "v%s" C_RESET "\n", APP_VERSION);
+    printf(" %s%s Vídeos %s  %s%s Directos %s\n",
+           tab == TAB_VIDEOS ? C_SEL : "", tab == TAB_VIDEOS ? C_BOLD : "", C_RESET,
+           tab == TAB_LIVE ? C_SEL : "", tab == TAB_LIVE ? C_BOLD : "", C_RESET);
+    printf(C_MUTED RULE C_RESET "\n");
+}
+
 static void draw_top(void)
 {
     consoleSelect(&topScreen);
     consoleClear();
 
     if (commentsOpen) {
-        printf("Comentarios: %.30s\n", commentsTitle);
-        printf("----------------------------------------\n");
+        printf(C_TITLE " Comentarios" C_RESET " %.36s\n", commentsTitle);
+        printf(C_MUTED RULE C_RESET "\n");
         if (commentCount == 0)
-            printf("(sin comentarios)\n");
+            printf(C_MUTED " (sin comentarios)" C_RESET "\n");
         for (int i = 0; i < commentCount; i++) {
-            printf("%.12s (%s): %.30s\n", comments[i].author, comments[i].likes, comments[i].text);
+            printf(C_NICK "%.16s" C_RESET " " C_MUTED "%s likes" C_RESET "\n", comments[i].author, comments[i].likes);
+            printf("  %.44s\n", comments[i].text);
         }
         return;
     }
 
     if (chatOpen) {
-        printf("Chat: %.36s\n", chatTitle);
-        printf("----------------------------------------\n");
+        printf(C_TITLE " Chat" C_RESET " %.40s\n", chatTitle);
+        printf(C_MUTED RULE C_RESET "\n");
         if (chatCount == 0)
-            printf("(sin mensajes todavía)\n");
+            printf(C_MUTED " (sin mensajes todavía)" C_RESET "\n");
         for (int i = 0; i < chatCount; i++)
-            printf("%.12s: %.34s\n", chatMsgs[i].author, chatMsgs[i].text);
+            printf(C_NICK "%.14s" C_RESET ": %.32s\n", chatMsgs[i].author, chatMsgs[i].text);
         return;
     }
 
-    printf("Iker's YT Studio %s  %s  %s\n", APP_VERSION,
-           tab == TAB_VIDEOS ? "[VIDEOS]" : " Videos ",
-           tab == TAB_LIVE ? "[DIRECTOS]" : " Directos ");
-    printf("----------------------------------------\n");
+    draw_header();
+
+    if (!yt_signed_in()) {
+        printf("\n " C_BAD "Sin inicio de sesión de Studio." C_RESET "\n\n");
+        printf(" Inicia sesión en Iker's Tube\n (pestaña Studio) y pulsa X.\n");
+        return;
+    }
 
     if (tab == TAB_VIDEOS) {
         if (channelLoaded) {
-            printf("%.44s\n", channel.title);
-            printf("Suscriptores: %s   Vistas: %s   Vídeos: %s\n", channel.subscribers, channel.views, channel.videos);
-            printf("Mostrando %d%s\n", videoCount, yt_has_more_videos() ? " (hay más: B)" : "");
+            printf(C_BOLD " %.44s" C_RESET "\n", channel.title);
+            printf(" Suscriptores " C_OK "%s" C_RESET "   Vistas " C_OK "%s" C_RESET "   Vídeos " C_OK "%s" C_RESET "\n",
+                   channel.subscribers, channel.views, channel.videos);
         }
-        printf("----------------------------------------\n");
-        for (int i = 0; i < videoCount; i++) {
-            printf("%s %.40s\n", i == videoSel ? ">" : " ", videos[i].title);
-            printf("   %-11s  vistas: %s\n", privacy_label(videos[i].privacy), videos[i].views);
-        }
+        printf(C_MUTED " Mostrando %d de hasta %d%s" C_RESET "\n", videoCount, YT_VIDEO_MAX,
+               yt_has_more_videos() ? "  (B: más)" : "");
+        printf(C_MUTED RULE C_RESET "\n");
         if (videoCount == 0)
-            printf("(sin vídeos)\n");
+            printf(C_MUTED " (sin vídeos)" C_RESET "\n");
+
+        int first = window_start(videoCount, videoSel, ROWS_VISIBLE);
+        for (int i = first; i < videoCount && i < first + ROWS_VISIBLE; i++) {
+            int sel = i == videoSel;
+            printf("%s %-40.40s " C_RESET "\n", sel ? C_SEL : "", videos[i].title);
+            printf("   %s%-11s" C_RESET C_MUTED "  vistas %s" C_RESET "\n",
+                   privacy_colour(videos[i].privacy), privacy_label(videos[i].privacy), videos[i].views);
+        }
+        if (first > 0)
+            printf(C_MUTED " ... " C_RESET "\n");
     } else {
-        for (int i = 0; i < broadcastCount; i++) {
-            printf("%s %.40s\n", i == broadcastSel ? ">" : " ", broadcasts[i].title);
-            printf("   %-11s  %s", live_label(broadcasts[i].lifeCycle), privacy_label(broadcasts[i].privacy));
-            if (strcmp(broadcasts[i].lifeCycle, "live") == 0)
-                printf("  espectadores: %s", broadcasts[i].viewers);
+        printf(C_MUTED " %d directo(s)" C_RESET "\n", broadcastCount);
+        printf(C_MUTED RULE C_RESET "\n");
+        if (broadcastCount == 0) {
+            printf(C_MUTED " (sin directos: pulsa Y para crear uno)" C_RESET "\n\n");
+            printf(C_MUTED " Si falla al crear, activa los directos\n en YouTube Studio (web) del canal." C_RESET "\n");
+        }
+        int first = window_start(broadcastCount, broadcastSel, ROWS_VISIBLE);
+        for (int i = first; i < broadcastCount && i < first + ROWS_VISIBLE; i++) {
+            int sel = i == broadcastSel;
+            int live = strcmp(broadcasts[i].lifeCycle, "live") == 0;
+            printf("%s %-40.40s " C_RESET "\n", sel ? C_SEL : "", broadcasts[i].title);
+            printf("   %s%-11s" C_RESET, live ? C_BAD : (strcmp(broadcasts[i].lifeCycle, "complete") == 0 ? C_MUTED : C_WARN),
+                   live_label(broadcasts[i].lifeCycle));
+            printf(C_MUTED "  %s" C_RESET, privacy_label(broadcasts[i].privacy));
+            if (live)
+                printf(C_BAD "  %s espect." C_RESET, broadcasts[i].viewers);
             printf("\n");
         }
-        if (broadcastCount == 0)
-            printf("(sin directos: pulsa Y para crear uno)\n");
-        if (broadcastCount == 0)
-            printf("Si falla al crear, activa los directos\nen YouTube Studio (web) del canal.\n");
     }
+}
+
+static void key_line(const char *key, const char *text)
+{
+    printf(C_KEY "%-7s" C_RESET " %s\n", key, text);
 }
 
 static void draw_bottom(void)
 {
     consoleSelect(&bottomScreen);
     consoleClear();
-    printf("%s\n", status);
+    printf(C_TITLE " Estado" C_RESET "\n");
+    printf(C_MUTED RULE C_RESET "\n");
+    const char *colour = statusLevel == 1 ? C_OK : (statusLevel == 2 ? C_BAD : C_RESET);
+    printf("%s%s" C_RESET "\n", colour, status);
     if (detail[0])
-        printf("\n%s\n", detail);
-    printf("\n");
+        printf("\n" C_BOLD "%s" C_RESET "\n", detail);
+    printf("\n" C_MUTED RULE C_RESET "\n");
 
     if (commentsOpen) {
-        printf("X       recargar comentarios\n");
-        printf("SELECT  volver a los vídeos\n");
-        printf("START   salir\n");
-        return;
-    }
-    if (chatOpen) {
-        printf("Y       escribir en el chat\n");
-        printf("SELECT  volver al directo\n");
-        printf("START   salir\n");
-        return;
-    }
-    if (!yt_signed_in()) {
-        printf("Inicia sesión en Iker's Tube (pestaña Studio)\n");
-        printf("y después pulsa aquí:\n");
-        printf("X   reintentar\n");
+        key_line("X", "recargar comentarios");
+        key_line("SELECT", "volver a los vídeos");
+    } else if (chatOpen) {
+        key_line("Y", "escribir en el chat");
+        key_line("SELECT", "volver al directo");
+    } else if (!yt_signed_in()) {
+        key_line("X", "reintentar");
     } else if (tab == TAB_VIDEOS) {
-        printf("Arriba/Abajo  elegir vídeo\n");
-        printf("A   cambiar privacidad\n");
-        printf("Y   editar título\n");
-        printf("X   recargar\n");
+        key_line("UP/DOWN", "elegir vídeo");
+        key_line("A", "cambiar privacidad");
+        key_line("Y", "editar título");
+        key_line("X", "recargar");
+        key_line("SELECT", "comentarios");
         if (yt_has_more_videos())
-            printf("B   cargar más vídeos\n");
+            key_line("B", "cargar más vídeos");
     } else {
-        printf("Arriba/Abajo  elegir directo\n");
-        printf("Y   crear directo nuevo\n");
-        printf("A   ver servidor y clave\n");
-        printf("X   pasar a EN DIRECTO\n");
-        printf("B   terminar directo\n");
-        printf("SELECT  abrir chat\n");
+        key_line("UP/DOWN", "elegir directo");
+        key_line("Y", "crear directo nuevo");
+        key_line("A", "ver servidor y clave");
+        key_line("X", "pasar a EN DIRECTO");
+        key_line("B", "terminar (dos veces)");
+        key_line("SELECT", "abrir chat");
     }
-    printf("L / R  cambiar pestaña\n");
-    printf("START  salir\n");
+    key_line("L / R", "cambiar pestaña");
+    key_line("START", "salir");
 }
 
 static void draw(void)
@@ -220,12 +305,15 @@ static void reload_videos(void)
     channelLoaded = yt_channel(&channel) == 0;
     videoCount = 0;
     if (yt_videos(videos, &videoCount) != 0 && !channelLoaded) {
-        set_status(yt_error());
+        set_error_status();
         return;
     }
     if (videoSel >= videoCount)
         videoSel = videoCount > 0 ? videoCount - 1 : 0;
-    set_status(channelLoaded ? "Listo" : yt_error());
+    if (channelLoaded)
+        set_ok("Listo");
+    else
+        set_error_status();
 }
 
 static void load_more_videos(void)
@@ -236,9 +324,9 @@ static void load_more_videos(void)
     }
     busy("Cargando más vídeos...");
     if (yt_videos_more(videos, &videoCount) != 0)
-        set_status(yt_error());
+        set_error_status();
     else
-        set_status("Más vídeos cargados");
+        set_ok("Más vídeos cargados");
 }
 
 static void reload_live(void)
@@ -246,7 +334,7 @@ static void reload_live(void)
     busy("Cargando directos...");
     broadcastCount = 0;
     if (yt_broadcasts(broadcasts, &broadcastCount) != 0) {
-        set_status(yt_error());
+        set_error_status();
         return;
     }
     for (int i = 0; i < broadcastCount; i++) {
@@ -255,7 +343,7 @@ static void reload_live(void)
     }
     if (broadcastSel >= broadcastCount)
         broadcastSel = broadcastCount > 0 ? broadcastCount - 1 : 0;
-    set_status("Directos cargados");
+    set_ok("Directos cargados");
 }
 
 static void change_privacy(void)
@@ -267,9 +355,9 @@ static void change_privacy(void)
     busy("Cambiando privacidad...");
     if (yt_set_privacy(v->id, next) == 0) {
         snprintf(v->privacy, sizeof v->privacy, "%s", next);
-        set_status("Privacidad cambiada");
+        set_ok("Privacidad cambiada");
     } else {
-        set_status(yt_error());
+        set_error_status();
     }
 }
 
@@ -286,9 +374,9 @@ static void edit_title(void)
     YtVideo *v = &videos[videoSel];
     if (yt_set_title(v->id, title) == 0) {
         snprintf(v->title, sizeof v->title, "%s", title);
-        set_status("Título cambiado");
+        set_ok("Título cambiado");
     } else {
-        set_status(yt_error());
+        set_error_status();
     }
 }
 
@@ -304,7 +392,7 @@ static void create_broadcast(void)
     busy("Creando directo...");
     YtBroadcast created;
     if (yt_broadcast_create(title, "private", &created) != 0) {
-        set_status(yt_error());
+        set_error_status();
         return;
     }
     detail[0] = '\0';
@@ -316,7 +404,7 @@ static void create_broadcast(void)
         }
     }
     show_key(); /* OBS needs this right away */
-    set_status("Creado como privado. Mete la clave en OBS y pulsa X cuando emita.");
+    set_ok("Creado como privado. Mete la clave en OBS y pulsa X cuando emita.");
 }
 
 static void show_key(void)
@@ -325,16 +413,16 @@ static void show_key(void)
         return;
     const char *sid = broadcasts[broadcastSel].streamId;
     if (sid[0] == '\0' || strcmp(sid, "-") == 0) {
-        set_status("Este directo no tiene stream: créalo desde aquí (Y)");
+        set_bad("Este directo no tiene stream: créalo desde aquí (Y)");
         return;
     }
     busy("Pidiendo la clave...");
     char server[160] = "", key[96] = "";
     if (yt_stream_key(broadcasts[broadcastSel].streamId, server, sizeof server, key, sizeof key) == 0) {
         snprintf(detail, sizeof detail, "Servidor:\n%s\n\nClave:\n%s", server, key);
-        set_status("Clave lista (no la compartas)");
+        set_ok("Clave lista (no la compartas)");
     } else {
-        set_status(yt_error());
+        set_error_status();
     }
 }
 
@@ -344,13 +432,13 @@ static void go_live(void)
         return;
     busy("Pasando a directo...");
     if (yt_broadcast_go_live(broadcasts[broadcastSel].id) == 0) {
-        set_status("Pasado a EN DIRECTO");
+        set_ok("Pasado a EN DIRECTO");
         reload_live();
     } else {
         /* The usual cause: OBS is not sending yet. */
         char msg[160];
         snprintf(msg, sizeof msg, "%.100s. ¿OBS ya emite con la clave?", yt_error());
-        set_status(msg);
+        set_bad(msg);
     }
 }
 
@@ -360,10 +448,10 @@ static void end_live(void)
         return;
     busy("Terminando directo...");
     if (yt_broadcast_end(broadcasts[broadcastSel].id) == 0) {
-        set_status("Directo terminado");
+        set_ok("Directo terminado");
         reload_live();
     } else {
-        set_status(yt_error());
+        set_error_status();
     }
 }
 
@@ -373,7 +461,7 @@ static void open_chat(void)
         return;
     busy("Abriendo el chat...");
     if (yt_live_chat_id(broadcasts[broadcastSel].id, chatId, sizeof chatId) != 0) {
-        set_status(yt_error());
+        set_error_status();
         return;
     }
     snprintf(chatTitle, sizeof chatTitle, "%s", broadcasts[broadcastSel].title);
@@ -382,7 +470,7 @@ static void open_chat(void)
     chatPollMs = 5000;
     chatNextPoll = 0; /* the first read happens right away */
     chatOpen = 1;
-    set_status("Chat abierto");
+    set_ok("Chat abierto");
 }
 
 /* Reads the new chat messages once the poll time has come. */
@@ -391,7 +479,7 @@ static void poll_chat_if_due(void)
     if (!chatOpen || osGetTime() < chatNextPoll)
         return;
     if (yt_chat_poll(chatId, chatToken, sizeof chatToken, &chatPollMs, chatMsgs, &chatCount) != 0)
-        set_status(yt_error());
+        set_error_status();
     chatNextPoll = osGetTime() + chatPollMs;
     draw_top();
     flip();
@@ -406,10 +494,10 @@ static void send_chat(void)
     }
     busy("Enviando...");
     if (yt_chat_send(chatId, text) == 0) {
-        set_status("Enviado");
+        set_ok("Enviado");
         chatNextPoll = 0; /* read it back soon */
     } else {
-        set_status(yt_error());
+        set_error_status();
     }
 }
 
@@ -420,12 +508,12 @@ static void load_comments(void)
     busy("Cargando comentarios...");
     commentCount = 0;
     if (yt_comments(videos[videoSel].id, comments, &commentCount) != 0) {
-        set_status(yt_error());
+        set_error_status();
         return;
     }
     snprintf(commentsTitle, sizeof commentsTitle, "%s", videos[videoSel].title);
     commentsOpen = 1;
-    set_status("Comentarios cargados");
+    set_ok("Comentarios cargados");
 }
 
 static void switch_tab(int to)
@@ -450,9 +538,9 @@ int main(int argc, char **argv)
 
     romfsInit();
     if (!net_init()) {
-        set_status("No se pudo iniciar la red.");
+        set_bad("No se pudo iniciar la red.");
     } else if (!yt_init()) {
-        set_status(yt_error());
+        set_error_status();
     } else {
         reload_videos();
     }
@@ -493,7 +581,7 @@ int main(int argc, char **argv)
                 if (yt_init())
                     reload_videos();
                 else
-                    set_status(yt_error());
+                    set_error_status();
                 draw();
             }
         } else if (tab == TAB_VIDEOS) {
@@ -545,7 +633,7 @@ int main(int argc, char **argv)
                     end_live();
                 } else {
                     endArmedUntil = osGetTime() + 5000;
-                    set_status("Pulsa B otra vez en 5 s para TERMINAR el directo");
+                    set_bad("Pulsa B otra vez en 5 s para TERMINAR el directo");
                 }
                 draw();
             }
