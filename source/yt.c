@@ -300,6 +300,8 @@ static int fetch_video_page(YtVideo *list, int *count)
         memset(v, 0, sizeof *v);
         snprintf(v->id, sizeof v->id, "%s", vid->valuestring);
         copy_field(snippet, "title", v->title, sizeof v->title);
+        copy_field(snippet, "publishedAt", v->published, sizeof v->published);
+        v->published[10] = '\0'; /* keep only the date part */
         snprintf(v->privacy, sizeof v->privacy, "-");
         snprintf(v->views, sizeof v->views, "-");
         if (ids[0])

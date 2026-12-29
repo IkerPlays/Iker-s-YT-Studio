@@ -16,6 +16,7 @@ typedef struct {
     char title[128];
     char privacy[16]; /* "public", "unlisted" or "private" */
     char views[24];
+    char published[16]; /* upload date, YYYY-MM-DD */
 } YtVideo;
 
 /* Reads the Studio login that Iker's Tube keeps on the SD card and gets an access token.

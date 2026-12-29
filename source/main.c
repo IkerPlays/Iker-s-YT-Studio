@@ -214,8 +214,9 @@ static void draw_top(void)
         for (int i = first; i < videoCount && i < first + ROWS_VISIBLE; i++) {
             int sel = i == videoSel;
             printf("%s %-40.40s " C_RESET "\n", sel ? C_SEL : "", videos[i].title);
-            printf("   %s%-11s" C_RESET C_MUTED "  vistas %s" C_RESET "\n",
-                   privacy_colour(videos[i].privacy), privacy_label(videos[i].privacy), videos[i].views);
+            printf("   %s%-11s" C_RESET C_MUTED "  %s  vistas %s" C_RESET "\n",
+                   privacy_colour(videos[i].privacy), privacy_label(videos[i].privacy),
+                   videos[i].published, videos[i].views);
         }
         if (first > 0)
             printf(C_MUTED " ... " C_RESET "\n");
