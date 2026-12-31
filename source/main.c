@@ -235,8 +235,12 @@ static void draw_top(void)
             printf("   %s%-11s" C_RESET, live ? C_BAD : (strcmp(broadcasts[i].lifeCycle, "complete") == 0 ? C_MUTED : C_WARN),
                    live_label(broadcasts[i].lifeCycle));
             printf(C_MUTED "  %s" C_RESET, privacy_label(broadcasts[i].privacy));
-            if (live)
-                printf(C_BAD "  %s espect." C_RESET, broadcasts[i].viewers);
+            if (live) {
+                printf(C_BAD "  %s esp." C_RESET, broadcasts[i].viewers);
+                /* actualStartTime is ISO 8601 UTC: "2026-12-31T17:05:00Z" -> show "17:05" */
+                if (strlen(broadcasts[i].started) >= 16)
+                    printf(C_MUTED "  %.5s UTC" C_RESET, broadcasts[i].started + 11);
+            }
             printf("\n");
         }
     }

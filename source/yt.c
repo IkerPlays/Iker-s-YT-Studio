@@ -400,7 +400,7 @@ int yt_broadcasts(YtBroadcast *list, int *count)
     *count = 0;
     long status = 0;
     char *resp = api("GET",
-                     API "liveBroadcasts?part=snippet,status,contentDetails&broadcastStatus=all&mine=true&maxResults=10",
+                     API "liveBroadcasts?part=snippet,status,contentDetails,liveStreamingDetails&broadcastStatus=all&mine=true&maxResults=10",
                      NULL, NULL, &status);
     if (!resp)
         return -1;
@@ -422,6 +422,8 @@ int yt_broadcasts(YtBroadcast *list, int *count)
         copy_field(st, "lifeCycleStatus", b->lifeCycle, sizeof b->lifeCycle);
         copy_field(st, "privacyStatus", b->privacy, sizeof b->privacy);
         copy_field(details, "boundStreamId", b->streamId, sizeof b->streamId);
+        cJSON *live = cJSON_GetObjectItemCaseSensitive(item, "liveStreamingDetails");
+        copy_field(live, "actualStartTime", b->started, sizeof b->started);
         (*count)++;
     }
     cJSON_Delete(root);

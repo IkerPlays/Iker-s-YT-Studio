@@ -44,6 +44,7 @@ typedef struct {
     char lifeCycle[24]; /* created, ready, testing, live, complete, ... */
     char privacy[16];
     char viewers[16];  /* concurrent viewers while live, "-" when unknown */
+    char started[24];  /* actual start, ISO 8601 UTC, "-" when not live yet */
 } YtBroadcast;
 
 int yt_broadcasts(YtBroadcast *list, int *count);
